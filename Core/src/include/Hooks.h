@@ -1,6 +1,7 @@
 #ifndef GONDWANA_CORE_HOOKS_H
 #define GONDWANA_CORE_HOOKS_H
 
+#include <cstdint>
 #include <vector>
 
 namespace Gondwana::Util::System { class Process; }
@@ -11,27 +12,29 @@ namespace Gondwana::Core::Hooks
 class Hook
 {
 public:
-	enum class Opcode
-	{
-		CALL
-	};
+    enum class Opcode
+    {
+        CALL
+    };
 
-	Hook(void * hookFunction, void * hookingAddress, Opcode opcode);
-	bool Apply(Util::System::Process & process);
-	bool Undo(Util::System::Process & process);
+    Hook(void* hookFunction, void* hookingAddress, Opcode opcode);
+
+    bool Apply(Util::System::Process& process);
+    bool Undo(Util::System::Process& process);
 
 private:
-	void * const m_HookingAddress;
-	Opcode const m_Opcode;
+    void* const  m_HookFunction;
+    void* const  m_HookingAddress;
+    Opcode const m_Opcode;
 
-	void * m_HookFunctionRelativeAddress;
-	void * m_PreviousAddress = nullptr;
+    std::int32_t m_OriginalRelOffset { 0 };
+    bool         m_IsApplied         { false };
 };
 
 extern std::vector<Hook> Hooks;
 
-bool InstallHooks(Util::System::Process & process);
-bool RemoveHooks(Util::System::Process & process);
+bool InstallHooks(Util::System::Process& process);
+bool RemoveHooks(Util::System::Process& process);
 
 /* DECLARE HOOKS BELOW.
  
@@ -44,9 +47,9 @@ bool RemoveHooks(Util::System::Process & process);
    a legitimate function name which it imitates.
  */
 
-long long int GameStart();                                         // GetGameTicks
-unsigned short WriteReceviedPacket(unsigned short i);              // ntohs
-int CraftingLoaded(int a);                                         // LoadCrafting
+long long int GameStart();                            // Imitates GetGameTicks (0x00731222)
+unsigned short WriteReceviedPacket(unsigned short i); // Imitates ntohs
+int CraftingLoaded(int a);                            // Imitates LoadCrafting (0x004FBEEF)
 
 }
 

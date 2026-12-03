@@ -11,21 +11,18 @@ namespace Gondwana::Core
 
 class Core
 {
-
 public:
-	explicit Core(Util::System::Process * process);
+    explicit Core(Util::System::Process* process);
 
-	void OnCraftingLoaded();
-	void OnGameStarted();
+    void OnCraftingLoaded();
+    void OnGameStarted();
 
 private:
-	Util::System::Process * m_Process;
+    Util::System::Process* m_Process;
 };
 
 extern std::unique_ptr<Gondwana::Core::Core> s_Core;
 
 }
 
-///// Hooks
-
-#endif GONDWANA_CORE_CORE_H
+#endif // GONDWANA_CORE_CORE_H

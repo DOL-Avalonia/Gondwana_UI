@@ -3,26 +3,30 @@
 
 #include "WideStrHelpers.h"
 
-#include <locale>
+#include <filesystem>
 #include <format>
-#include <iostream>
+#include <fstream>
+#include <mutex>
+#include <string>
+#include <string_view>
 
-template<typename CharT>                                                                        
-struct std::formatter<std::wstring, CharT>                                                          
-{                                                                                               
-	std::formatter<std::basic_string_view<CharT>> internal;                                     
-                                                                                                
-	template <class ParseContext>                                                               
-	constexpr typename ParseContext::iterator parse(ParseContext& ctx)                          
-	{                                                                                           
-		return internal.parse(ctx);                                                             
-	}                                                                                           
-                                                                                                
-	template<class FormatContext>                                                               
-	typename FormatContext::iterator format(std::wstring f, FormatContext& ctx) const               
-	{                                                                                           
-		return internal.format(Gondwana::Logger::WideToStr(f), ctx);
-	}                                                                                           
+template<>
+struct std::formatter<std::wstring_view, char> : std::formatter<std::string_view, char>
+{
+    auto format(std::wstring_view wsv, std::format_context& ctx) const
+    {
+        const std::string utf8 = Gondwana::Logger::WideToStr(wsv);
+        return std::formatter<std::string_view, char>::format(utf8, ctx);
+    }
+};
+
+template<>
+struct std::formatter<std::wstring, char> : std::formatter<std::wstring_view, char>
+{
+    auto format(const std::wstring& ws, std::format_context& ctx) const
+    {
+        return std::formatter<std::wstring_view, char>::format(ws, ctx);
+    }
 };
 
 namespace Gondwana::Logger {
@@ -30,17 +34,26 @@ namespace Gondwana::Logger {
 class Log
 {
 public:
-	// TODO(dstaniak) : Initialize output streams.
+    void InitFile(const std::filesystem::path& filePath);
 
-	template<typename TFormat, typename... Args>
-	void Write(TFormat&& format, Args && ... args)
-	{
-		if constexpr (sizeof...(args) > 0)
-			std::cout << std::vformat(format,
-				std::make_format_args(args...)) << std::endl;
-		else
-			std::cout << format << std::endl;
-	}
+    template<typename... Args>
+    void Write(std::string_view fmt, const Args&... args)
+    {
+        if constexpr (sizeof...(Args) > 0)
+        {
+            WriteRawLine(std::vformat(fmt, std::make_format_args(args...)));
+        }
+        else
+        {
+            WriteRawLine(std::string{fmt});
+        }
+    }
+
+private:
+    void WriteRawLine(const std::string& message);
+
+    std::mutex m_Mutex;
+    std::ofstream m_FileStream;
 };
 
 extern Log log;
@@ -48,4 +61,3 @@ extern Log log;
 }
 
 #endif // LOGGER_LOG_H
-

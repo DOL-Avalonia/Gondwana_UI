@@ -1,38 +1,32 @@
-#pragma once
+#ifndef GONDWANA_LOADER_SHAREDMEMORY_H
+#define GONDWANA_LOADER_SHAREDMEMORY_H
+
+#include "SharedMemoryMap.h"
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+
+namespace Gondwana::Loader {
 
 class SharedMemory
 {
+public:
+    SharedMemory() = default;
+    ~SharedMemory();
 
+    SharedMemory(const SharedMemory&) = delete;
+    SharedMemory& operator=(const SharedMemory&) = delete;
 
-	/*
+    bool Initialize();
+    Core::SharedMemoryMap* Data() const { return m_View; }
 
-	HANDLE hMapFile = CreateFileMappingA(
-					INVALID_HANDLE_VALUE,
-					NULL,
-					PAGE_READWRITE,
-					0,
-					sizeof(SharedMemoryMap),
-					"Global\\DarsonIAThookMemory");
-
-	if (hMapFile == NULL) // shared memory creation error
-	{
-		printf("Cannot create shared memory object (%d).\n", GetLastError());
-		return 0;
-	}
-
-	// map pointer to a view of shared memory
-	SharedMemoryMap* mapView = (SharedMemoryMap*)MapViewOfFile(
-		hMapFile,
-		FILE_MAP_ALL_ACCESS,
-		0,
-		0,
-		sizeof(SharedMemoryMap));
-
-	if (mapView == NULL) // error mapping shared memory
-	{
-		printf("Cannot map view of file.\n");
-		return 0;
-	}
-*/
+private:
+    HANDLE m_MapHandle { nullptr };
+    Core::SharedMemoryMap* m_View { nullptr };
 };
 
+} // Gondwana::Loader
+
+#endif // GONDWANA_LOADER_SHAREDMEMORY_H

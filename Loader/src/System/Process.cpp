@@ -1,382 +1,368 @@
 #include "Process.h"
 #include "Log.h"
 
-#include <windows.h>
+#include <cstring>
+#include <vector>
 
 namespace Gondwana::Loader::System
 {
 
-Process::TmpMemory::TmpMemory(TmpMemory && other) :
-	m_Process{other.m_Process},
-	m_Address{other.m_Address}
+Process::TmpMemory::TmpMemory(TmpMemory&& other) :
+    m_Process{other.m_Process},
+    m_Address{other.m_Address}
 {
-	other.m_Address = nullptr;
+    other.m_Address = nullptr;
 }
 
-Process::TmpMemory::TmpMemory(Process const & process, size_t size) :
-	m_Process{process},
-	m_Address{process.Alloc(size)}
+Process::TmpMemory::TmpMemory(Process const& process, size_t size) :
+    m_Process{process},
+    m_Address{process.Alloc(size)}
 {}
 
 Process::TmpMemory::~TmpMemory()
 {
-	m_Process.Free(m_Address);
+    m_Process.Free(m_Address);
 }
 
 void* Process::TmpMemory::Address()
 {
-	return m_Address;
+    return m_Address;
 }
 
-Process::TmpMemory::operator void* ()
+Process::TmpMemory::operator void*()
 {
-	return m_Address;
+    return m_Address;
 }
 
 Process::TmpMemory::operator uintptr_t()
 {
-	return reinterpret_cast<uintptr_t>(m_Address);
+    return reinterpret_cast<uintptr_t>(m_Address);
 }
 
 Process::Process(
-	std::wstring_view executable, 
-	std::wstring_view commandLine, 
-	std::wstring_view workingDirectory,
-	bool suspended,
-	bool attached) :
-	m_Owned {true},
-	m_Executable {executable},
-	m_CommandLine {commandLine},
-	m_WorkingDirectory {workingDirectory},
-	m_Suspended {suspended},
-	m_Attached {attached}
+    std::wstring_view executable,
+    std::wstring_view commandLine,
+    std::wstring_view workingDirectory,
+    bool suspended,
+    bool attached) :
+    m_Owned{true},
+    m_Executable{executable},
+    m_CommandLine{commandLine},
+    m_WorkingDirectory{workingDirectory},
+    m_Suspended{suspended},
+    m_Attached{attached}
 {
-	ResetProcessInformation();
+    ResetProcessInformation();
 }
 
 Process::Process(const PROCESS_INFORMATION processInformation) :
-	m_Owned {false},
-	m_Executable {L""},
-	m_CommandLine {L""},
-	m_WorkingDirectory {L""},
-	m_Suspended {false},
-	m_Attached {false}
+    m_Owned{false},
+    m_Suspended{false},
+    m_Attached{false}
 {
-	memcpy(&m_ProcessInformation, &processInformation, sizeof(PROCESS_INFORMATION));
+    std::memcpy(&m_ProcessInformation, &processInformation, sizeof(PROCESS_INFORMATION));
 }
 
 Process::Process() :
-	m_Owned {false},
-	m_Executable {L""},
-	m_CommandLine {L""},
-	m_WorkingDirectory {L""},
-	m_Suspended {false},
-	m_Attached {false}
+    m_Owned{false},
+    m_Suspended{false},
+    m_Attached{false}
 {
-	m_ProcessInformation.hProcess = GetCurrentProcess();
-	m_ProcessInformation.hThread = GetCurrentThread();
-	m_ProcessInformation.dwProcessId = GetProcessId(m_ProcessInformation.hProcess);
-	m_ProcessInformation.dwThreadId = GetThreadId(m_ProcessInformation.hThread);
+    m_ProcessInformation.hProcess = GetCurrentProcess();
+    m_ProcessInformation.hThread = GetCurrentThread();
+    m_ProcessInformation.dwProcessId = GetProcessId(m_ProcessInformation.hProcess);
+    m_ProcessInformation.dwThreadId = GetThreadId(m_ProcessInformation.hThread);
 }
 
 Process::~Process()
 {
-	if (m_Owned)
-		Stop();
+    if (m_Owned)
+    {
+        if (m_ProcessInformation.hThread != nullptr)
+            CloseHandle(m_ProcessInformation.hThread);
+        if (m_ProcessInformation.hProcess != nullptr)
+            CloseHandle(m_ProcessInformation.hProcess);
+        ResetProcessInformation();
+    }
 }
 
 bool Process::Create()
 {
-	if (m_ProcessInformation.hProcess != INVALID_HANDLE_VALUE)
-		return false;
+    if (m_ProcessInformation.hProcess != nullptr)
+        return false;
 
-	DWORD creationFlags =
-		NORMAL_PRIORITY_CLASS |
-		(m_Suspended ? CREATE_SUSPENDED : 0);
+    const DWORD creationFlags = NORMAL_PRIORITY_CLASS | (m_Suspended ? CREATE_SUSPENDED : 0);
 
-	STARTUPINFO startupInfo
-	{
-		.cb = sizeof(STARTUPINFO),
-		.lpReserved = nullptr,
-		.lpDesktop = nullptr,
-		.lpTitle = nullptr,
-		.dwX = 0,
-		.dwY = 0,
-		.dwXSize = 0,
-		.dwYSize = 0,
-		.dwXCountChars = 0,
-		.dwYCountChars = 0,
-		.dwFillAttribute = 0,
-		.dwFlags = 0,
-		.wShowWindow = 0,
-		.cbReserved2 = 0,
-		.lpReserved2 = nullptr,
-		.hStdInput = nullptr,
-		.hStdOutput = nullptr,
-		.hStdError = nullptr,
-	};
+    STARTUPINFOW startupInfo{};
+    startupInfo.cb = sizeof(STARTUPINFOW);
 
-	BOOL result = CreateProcessW(
-		m_Executable.data(),
-		const_cast<wchar_t *>(m_CommandLine.data()),
-		NULL, // process attributes
-		NULL, // thread attributes
-		FALSE, // inherit handles
-		creationFlags,
-		NULL, // environment
-		m_WorkingDirectory.data(),
-		&startupInfo,
-		&m_ProcessInformation
-	);
-	return result != FALSE;
+    // CreateProcessW requires a modifiable wide-char buffer for lpCommandLine
+    std::vector<wchar_t> mutableCmdLine(m_CommandLine.begin(), m_CommandLine.end());
+    mutableCmdLine.push_back(L'\0');
+
+    const BOOL result = CreateProcessW(
+        m_Executable.c_str(),
+        mutableCmdLine.data(),
+        nullptr,
+        nullptr,
+        FALSE,
+        creationFlags,
+        nullptr,
+        m_WorkingDirectory.empty() ? nullptr : m_WorkingDirectory.c_str(),
+        &startupInfo,
+        &m_ProcessInformation
+    );
+
+    if (result == FALSE)
+    {
+        Logger::log.Write("[Loader] CreateProcessW failed for '{}' (err={}).",
+            m_Executable, GetLastError());
+        ResetProcessInformation();
+        return false;
+    }
+
+    return true;
 }
 
 bool Process::Start()
 {
-	if (m_ProcessInformation.hProcess == INVALID_HANDLE_VALUE)
-		return false;
+    if (m_ProcessInformation.hProcess == nullptr || m_ProcessInformation.hThread == nullptr)
+        return false;
 
-	if (int result = ResumeThread(m_ProcessInformation.hThread); result == -1)
-	{
-		DWORD error = GetLastError();
-		return false;
-	}
-	return true;
+    if (ResumeThread(m_ProcessInformation.hThread) == static_cast<DWORD>(-1))
+    {
+        Logger::log.Write("[Loader] ResumeThread failed (err={}).", GetLastError());
+        return false;
+    }
+    return true;
 }
 
 void Process::Stop()
 {
-	if (m_ProcessInformation.hProcess == INVALID_HANDLE_VALUE)
-		return;
-	TerminateProcess(m_ProcessInformation.hThread, 0);
-	ResetProcessInformation();
+    if (m_ProcessInformation.hProcess != nullptr)
+    {
+        TerminateProcess(m_ProcessInformation.hProcess, 0);
+        CloseHandle(m_ProcessInformation.hProcess);
+    }
+    if (m_ProcessInformation.hThread != nullptr)
+    {
+        CloseHandle(m_ProcessInformation.hThread);
+    }
+    ResetProcessInformation();
 }
 
 bool Process::Join(unsigned int timeoutMs)
 {
-	if (m_ProcessInformation.hProcess == INVALID_HANDLE_VALUE)
-		return false;
+    if (m_ProcessInformation.hProcess == nullptr)
+        return false;
 
-	const DWORD waitResult = WaitForSingleObject(m_ProcessInformation.hProcess, timeoutMs);
-
-	bool result = false;
-	switch (waitResult)
-	{
-		case WAIT_OBJECT_0 : result = true ; break;
-		case WAIT_ABANDONED: result = false; break;
-		case WAIT_TIMEOUT  : result = false; break;
-		case WAIT_FAILED   : result = false; break;
-	}
-
-	return result;
+    return WaitForSingleObject(m_ProcessInformation.hProcess, timeoutMs) == WAIT_OBJECT_0;
 }
 
 bool Process::ReadBytes(void* address, void* bytes, size_t size)
 {
-	if (m_ProcessInformation.hProcess == INVALID_HANDLE_VALUE)
-		return false;
+    if (m_ProcessInformation.hProcess == nullptr)
+        return false;
 
-	DWORD wrote_bytes = 0;
+    DWORD oldProtect = 0;
+    if (!VirtualProtectEx(m_ProcessInformation.hProcess, address, size, PAGE_READWRITE, &oldProtect))
+    {
+        Logger::log.Write("[Loader] VirtualProtectEx (Read) failed at {:#010x} (err={}).",
+            reinterpret_cast<std::uintptr_t>(address), GetLastError());
+        return false;
+    }
 
-	// TODO(dstaniak) : Make a page access modifier class for this :
-	DWORD oldProtect;
-	BOOL protectFix = VirtualProtectEx(
-		m_ProcessInformation.hProcess,
-		address,
-		size,
-		PAGE_READWRITE,
-		&oldProtect
-	);
+    const bool result = ReadBytesFromRPage(address, bytes, size);
 
-	if (protectFix == FALSE)
-		return false;
+    DWORD pageRWflags = 0;
+    if (!VirtualProtectEx(m_ProcessInformation.hProcess, address, size, oldProtect, &pageRWflags))
+    {
+        Logger::log.Write("[Loader] Warning: cannot restore protection for {:#010x} ({} bytes).",
+            reinterpret_cast<std::uintptr_t>(address), size);
+    }
 
-	bool result = ReadBytesFromRPage(address, bytes, size);
-
-	DWORD pageRWflags;
-	BOOL restoreProtection = VirtualProtectEx(
-		m_ProcessInformation.hProcess,
-		address,
-		size,
-		oldProtect,
-		&pageRWflags
-	);
-
-	if (restoreProtection == FALSE)
-		Logger::log.Write("[WARN] Cannot restore protection for {:8X} ({} bytes).", (unsigned int)address, size);
-
-	return result;
+    return result;
 }
 
-bool Process::WriteBytes(void* address, void* bytes, size_t size)
+bool Process::WriteBytes(void* address, const void* bytes, size_t size)
 {
-	if (m_ProcessInformation.hProcess == INVALID_HANDLE_VALUE)
-		return false;
+    if (m_ProcessInformation.hProcess == nullptr)
+        return false;
 
-	DWORD wrote_bytes = 0;
+    DWORD oldProtect = 0;
+    if (!VirtualProtectEx(m_ProcessInformation.hProcess, address, size, PAGE_EXECUTE_READWRITE, &oldProtect))
+    {
+        Logger::log.Write("[Loader] VirtualProtectEx (Write) failed at {:#010x} (err={}).",
+            reinterpret_cast<std::uintptr_t>(address), GetLastError());
+        return false;
+    }
 
-	DWORD oldProtect;
-	BOOL protectFix = VirtualProtectEx(
-		m_ProcessInformation.hProcess,
-		address,
-		size,
-		PAGE_READWRITE,
-		&oldProtect
-	);
+    const bool result = WriteBytesToRWPage(address, bytes, size);
+    FlushInstructionCache(m_ProcessInformation.hProcess, address, size);
 
-	if (protectFix == FALSE)
-		return false;
+    DWORD pageRWflags = 0;
+    if (!VirtualProtectEx(m_ProcessInformation.hProcess, address, size, oldProtect, &pageRWflags))
+    {
+        Logger::log.Write("[Loader] Warning: cannot restore protection for {:#010x} ({} bytes).",
+            reinterpret_cast<std::uintptr_t>(address), size);
+    }
 
-	bool result = WriteBytesToRWPage(address, bytes, size);
-
-	DWORD pageRWflags;
-	BOOL restoreProtection = VirtualProtectEx(
-		m_ProcessInformation.hProcess,
-		address,
-		size,
-		oldProtect,
-		&pageRWflags
-	);
-
-	if (restoreProtection == FALSE)
-		Logger::log.Write("[WARN] Cannot restore protection for {:8X} ({} bytes).", (unsigned int)address, size);
-
-	return result;
+    return result;
 }
 
-bool Process::ReadBytesFromRPage(void * address, void * bytes, size_t size)
+bool Process::ReadBytesFromRPage(void* address, void* bytes, size_t size)
 {
-	if (m_ProcessInformation.hProcess == INVALID_HANDLE_VALUE)
-		return false;
+    if (m_ProcessInformation.hProcess == nullptr)
+        return false;
 
-	DWORD readBytes;
-	BOOL readResult = ReadProcessMemory(
-		m_ProcessInformation.hProcess,
-		address,
-		bytes,
-		size,
-		&readBytes);
+    SIZE_T readBytes = 0;
+    const BOOL readResult = ReadProcessMemory(
+        m_ProcessInformation.hProcess,
+        address,
+        bytes,
+        size,
+        &readBytes);
 
-	return (readResult != FALSE) && (readBytes == size);
+    return (readResult != FALSE) && (readBytes == size);
 }
 
-bool Process::WriteBytesToRWPage(void * address, void const * bytes, size_t size)
+bool Process::WriteBytesToRWPage(void* address, const void* bytes, size_t size)
 {
-	if (m_ProcessInformation.hProcess == INVALID_HANDLE_VALUE)
-		return false;
+    if (m_ProcessInformation.hProcess == nullptr)
+        return false;
 
-	DWORD wroteBytes;
-	BOOL writeResult = WriteProcessMemory(
-		m_ProcessInformation.hProcess,
-		address,
-		bytes,
-		size,
-		&wroteBytes);
+    SIZE_T wroteBytes = 0;
+    const BOOL writeResult = WriteProcessMemory(
+        m_ProcessInformation.hProcess,
+        address,
+        bytes,
+        size,
+        &wroteBytes);
 
-	return (writeResult != FALSE) && (wroteBytes == size);
+    return (writeResult != FALSE) && (wroteBytes == size);
 }
 
-void * Process::Alloc(size_t size) const
+void* Process::Alloc(size_t size) const
 {
-	if (m_ProcessInformation.hProcess == INVALID_HANDLE_VALUE)
-		return nullptr;
+    if (m_ProcessInformation.hProcess == nullptr)
+        return nullptr;
 
-	return VirtualAllocEx(m_ProcessInformation.hProcess, NULL, size, MEM_COMMIT, PAGE_READWRITE);
+    return VirtualAllocEx(m_ProcessInformation.hProcess, nullptr, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 }
 
-void Process::Free(void * address) const
+void Process::Free(void* address) const
 {
-	if (address == nullptr)
-		return;
+    if (address == nullptr || m_ProcessInformation.hProcess == nullptr)
+        return;
 
-	VirtualFreeEx(m_ProcessInformation.hProcess, address, 0, MEM_RELEASE);
+    VirtualFreeEx(m_ProcessInformation.hProcess, address, 0, MEM_RELEASE);
 }
 
 Process::TmpMemory Process::AllocTmp(size_t size) const
 {
-	return TmpMemory{ *this, size };
+    return TmpMemory{ *this, size };
 }
 
 Process::Thread Process::StartThread(LPTHREAD_START_ROUTINE function, void* argument) const
 {
-	if (m_ProcessInformation.hProcess == INVALID_HANDLE_VALUE)
-		return Thread{};
+    if (m_ProcessInformation.hProcess == nullptr)
+        return Thread{};
 
-	Thread result{};
-	result.handle = CreateRemoteThread(
-		m_ProcessInformation.hProcess,
-		NULL,
-		0,
-		reinterpret_cast<LPTHREAD_START_ROUTINE>(function), 
-		argument, 
-		0,
-	    &result.id	
-	);
+    Thread result{};
+    result.handle = CreateRemoteThread(
+        m_ProcessInformation.hProcess,
+        nullptr,
+        0,
+        function,
+        argument,
+        0,
+        &result.id
+    );
 
-	return result;
+    if (result.handle == nullptr)
+    {
+        Logger::log.Write("[Loader] CreateRemoteThread failed (err={}).", GetLastError());
+    }
+
+    return result;
 }
 
-void Process::JoinThread(Thread & thread) const
+void Process::JoinThread(Thread& thread) const
 {
-	if (thread.handle == NULL)
-		return;
-	WaitForSingleObject(thread.handle, INFINITE);
-	GetExitCodeThread(thread.handle, &thread.result);
-	CloseHandle(thread.handle);
-	thread.handle = NULL;
-	thread.id = 0;
+    if (thread.handle == nullptr)
+        return;
+
+    WaitForSingleObject(thread.handle, INFINITE);
+    GetExitCodeThread(thread.handle, &thread.result);
+    CloseHandle(thread.handle);
+    thread.handle = nullptr;
+    thread.id = 0;
 }
 
-std::pair<bool, DWORD> Process::SyncThread(LPTHREAD_START_ROUTINE function, void * argument) const
+std::pair<bool, DWORD> Process::SyncThread(LPTHREAD_START_ROUTINE function, void* argument) const
 {
-	auto thread = StartThread(function, argument);
-	if (thread.handle == NULL)
-		return { false, 0 };
-	JoinThread(thread);
-	return { true, thread.result };
+    auto thread = StartThread(function, argument);
+    if (thread.handle == nullptr)
+        return { false, 0 };
+
+    JoinThread(thread);
+    return { true, thread.result };
 }
 
 HANDLE Process::InjectDll(std::wstring_view dllPath)
 {
-	if (m_ProcessInformation.hProcess == INVALID_HANDLE_VALUE || dllPath.size() == 0)
-		return NULL;
+    if (m_ProcessInformation.hProcess == nullptr || dllPath.empty())
+        return nullptr;
 
-	const auto CharSize = sizeof(wchar_t);
-	const std::uintptr_t BytesSize = CharSize * dllPath.size();
+    constexpr size_t charSize = sizeof(wchar_t);
+    const size_t bytesSize = charSize * dllPath.size();
 
-	auto inProcessMemory = AllocTmp(BytesSize + CharSize);
+    auto inProcessMemory = AllocTmp(bytesSize + charSize);
+    if (static_cast<void*>(inProcessMemory) == nullptr)
+    {
+        Logger::log.Write("[Loader] InjectDll: VirtualAllocEx failed (err={}).", GetLastError());
+        return nullptr;
+    }
 
-	if (inProcessMemory == nullptr)
-		return NULL;
+    if (!WriteBytesToRWPage(inProcessMemory, dllPath.data(), bytesSize))
+    {
+        Logger::log.Write("[Loader] InjectDll: Failed writing DLL path to target process.");
+        return nullptr;
+    }
 
-	if (!WriteBytesToRWPage(inProcessMemory, dllPath.data(), BytesSize))
-		return NULL;
+    const wchar_t nullTerminator = L'\0';
+    void* trailingZeroAddress = reinterpret_cast<void*>(static_cast<uintptr_t>(inProcessMemory) + bytesSize);
+    if (!WriteBytesToRWPage(trailingZeroAddress, &nullTerminator, charSize))
+        return nullptr;
 
-	const wchar_t NullTerminator = 0;
-	void * trailingZeroAddress = reinterpret_cast<void *>(inProcessMemory + BytesSize);
-	if (!WriteBytesToRWPage(trailingZeroAddress, &NullTerminator, CharSize))
-		return NULL;
+    HMODULE kernel32 = GetModuleHandleW(L"kernel32.dll");
+    if (kernel32 == nullptr)
+        return nullptr;
 
-	HMODULE kernel32 = GetModuleHandleA("kernel32.dll");
-	if (kernel32 == NULL)
-		return NULL;
+    FARPROC loadLibrary = GetProcAddress(kernel32, "LoadLibraryW");
+    if (loadLibrary == nullptr)
+        return nullptr;
 
-	FARPROC loadLibrary = GetProcAddress(static_cast<HINSTANCE>(kernel32), "LoadLibraryW");
-	const auto [result, returnVal] = SyncThread(reinterpret_cast<LPTHREAD_START_ROUTINE>(loadLibrary), inProcessMemory);
+    // Safe because both Loader.exe and game.dll are strictly 32-bit (Win32 / WOW64)
+    const auto [ok, returnVal] = SyncThread(
+        reinterpret_cast<LPTHREAD_START_ROUTINE>(loadLibrary),
+        inProcessMemory);
 
-	if (!result)
-		return NULL;
+    if (!ok || returnVal == 0)
+    {
+        Logger::log.Write("[Loader] InjectDll: Remote LoadLibraryW returned NULL.");
+        return nullptr;
+    }
 
-	return reinterpret_cast<HANDLE>(returnVal);
+    return reinterpret_cast<HANDLE>(static_cast<uintptr_t>(returnVal));
 }
 
 void Process::ResetProcessInformation()
 {
-	m_ProcessInformation.dwProcessId = 0;
-	m_ProcessInformation.dwThreadId = 0;
-	m_ProcessInformation.hProcess = INVALID_HANDLE_VALUE;
-	m_ProcessInformation.hThread = INVALID_HANDLE_VALUE;
+    m_ProcessInformation.dwProcessId = 0;
+    m_ProcessInformation.dwThreadId = 0;
+    m_ProcessInformation.hProcess = nullptr;
+    m_ProcessInformation.hThread = nullptr;
 }
 
 }
-

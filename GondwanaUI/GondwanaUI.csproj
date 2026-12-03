@@ -6,6 +6,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <OutputPath Condition="'$(SolutionDir)' != ''">$(SolutionDir)bin\$(Configuration)\</OutputPath>
+    <OutputPath Condition="'$(SolutionDir)' == ''">..\bin\$(Configuration)\</OutputPath>
   </PropertyGroup>
 
 </Project>
