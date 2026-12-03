@@ -3,6 +3,7 @@
 #include "GameCalls.h"
 #include "Crafting.h"
 #include "GameConsts.h"
+#include "Network/RealtimeStreamClient.h"
 #include "Log.h"
 
 namespace Gondwana::Core
@@ -35,9 +36,8 @@ void Core::OnCraftingLoaded()
 
 void Core::OnGameStarted()
 {
-	// TODO: Put here anything just before player entering the game (all data ready).
-    Logger::log.Write("[Core] OnGameStarted reached. Client 1.127 main loop initialized (Ready for Phase 3 D3D9/ImGui).");
+    Logger::log.Write("[Core] OnGameStarted reached. Starting Gondwana Realtime Stream Client...");
+    Network::RealtimeStreamClient::Start();
 }
 
 }
-

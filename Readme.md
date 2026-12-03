@@ -1,169 +1,250 @@
-# Gondwana UI & Client Launcher (`GondwanaUI`)
+# 🛡️ GONDWANA UI & CLIENT LAUNCHER
 
-![Platform](https://img.shields.io/badge/Platform-Windows%20x86%20%7C%20x64-0078D6?logo=windows)
-![DAoC Client](https://img.shields.io/badge/DAoC%20Client-1.127-B8860B)
-![Frontend](https://img.shields.io/badge/Launcher%20UI-.NET%20C%23%20WPF-512BD4?logo=dotnet)
-![Core Engine](https://img.shields.io/badge/Client%20Core-C%2B%2B%20Win32%20%2F%20DX9-00599C?logo=cplusplus)
-![Server Backend](https://img.shields.io/badge/Backend-Dawn%20of%20Light%20(GondwanaLauncherApi)-2EA44F)
+**Modern `.NET 8` WPF Launcher, `Win32 (x86)` Memory Patcher, DirectX 9 + Dear ImGui In-Game Overlay, and Real-Time `TCP_NODELAY` Server Telemetry Suite for Dark Age of Camelot (`1.127`)**
 
-**GondwanaUI** is a hybrid **C# (.NET WPF)** and **native 32-bit C++** launcher, memory patcher, and in-game client enhancement suite built specifically for the **Gondwana Dark Age of Camelot (1.127)** server.
-
-Without permanently altering `game.dll` on disk, **GondwanaUI** authenticates accounts against the Dawn of Light (`GondwanaLauncherApi`) backend, displays live server realm populations and account characters, spawns the DAoC 1.127 client in a suspended state, unlocks custom Gondwana classes (`IDs 63–77`), establishes Inter-Process Communication (IPC) via Shared Memory, and injects `Core.dll` for runtime hooks and DirectX 9 UI overlays.
+**Gondwana UI** upgrades the classic *Dark Age of Camelot* `1.127` client **without modifying `game.dll` on disk**. Combining a dark-gold C# WPF desktop launcher, a 32-bit C++20 suspended-process patcher, a Direct3D 9 + Dear ImGui (`v1.91.8`) overlay engine, and a locale-proof `TCP_NODELAY` event stream from Dawn of Light (DOL), it brings modern MMO interfaces—inspired by **Eden**, **Blackthorn**, and **`daochook`**—natively into the **Gondwana** server ecosystem.
 
 ---
 
-## Key Features
+## ✨ Complete Feature Matrix
 
-### Modern C# WPF Launcher (`GondwanaUI`)
-* **Live Server Telemetry:** Displays real-time server online/offline status and realm population counts (Albion, Midgard, Hibernia) via HTTP JSON (`GET /api/status`).
-* **Direct Account & Registration Flow:** Supports seamless login and optional instant account creation (`POST /api/auth/login` & `/api/auth/register`) secured with rate-limiting and session token bridging into DOL's `LoginRequestHandler.Token2Account`.
-* **Rich Character Roster:** Previews all characters tied to the authenticated account—including Level, Realm Rank (`1L0`–`14L0`), Custom Classes (`63–77`), Region location, Currency, Reputation/Outlaw state, and Erudition level—before entering the game.
-* **Client Directory Management:** Validates local DAoC `1.127` installation paths (`game.dll`) and persists user configuration.
+### 🚀 Desktop Launcher (`GondwanaUI.exe` — C# `.NET 8` WPF)
+* **Live Server & Realm Telemetry:** Polls `GET /api/status` on TCP port `10301` to display real-time server online/offline status and active player counts across **Albion**, **Midgard**, and **Hibernia**.
+* **Direct Authentication & Instant Registration:** Supports secure account sign-in and optional in-launcher account creation (`POST /api/auth/login` & `/api/auth/register`) with brute-force IP rate limiting, MD5 + `##` cleartext password compatibility, `DBBannedAccount` enforcement, `AuditMgr` logging, and automatic session token bridging into `LoginRequestHandler.Token2Account`.
+* **Realm-Filtered Character Showcase:** Previews all characters on the account—including **15 custom Gondwana classes (`IDs 63–77`)**, Level, Realm Rank (`1L0`–`14L0`), Region location, Platinum/Gold/Silver wealth, and **`Renaissance`**, **`Erudition`**, and **`WANTED` / `Reputation`** badges.
+* **Localhost Dev Mode & Multi-Client Mutex Bypass:** One-click **`127.0.0.1` Localhost Mode** paired with automatic Win32 mutex renaming (`CreateMutexA/W`, `OpenMutexA`), allowing developers and permitted players to run multiple DAoC `1.127` clients side-by-side on the same machine.
+* **Zero-File Shared Memory Configuration:** Writes UI scale (`50%–150%`), fog/lighting preferences, multi-client flags, and combat text settings directly into `Local\GondwanaSharedMemory` before spawning `Loader.exe`.
 
-### Native x86 Process Loader & Patcher (`Loader`)
-* **Clean Disk Footprint:** Launches `game.dll` using Win32 `CREATE_SUSPENDED` so the player's installation stays unmodified on disk.
-* **Runtime Memory Patching:** Applies 1.127 memory patches on the fly (`MemoryMap_1.127.h`, `Opcodes.cpp`), bypassing legacy encryption constraints and unlocking custom Gondwana playable classes (`PatchNewClasses.cpp`).
-* **Shared Memory IPC & DLL Injection:** Initializes named Windows Shared Memory (`SharedMemory.cpp`) with session/launch parameters and injects `Core.dll` into the 32-bit client process before resuming the main thread.
+### 🔧 Native Process Spawner & Early Patcher (`Loader.exe` + `GameData.lib` — C++20 `x86`)
+* **Clean On-Disk Footprint:** Launches `game.dll` with `CREATE_SUSPENDED` so the player's DAoC `1.127` installation remains 100% untouched on disk.
+* **1.127 Memory & Encryption Patching:** Patches `1.127` client encryption checks (`MemoryMap_1.127.h`, `Opcodes.cpp`) in virtual memory prior to main thread execution.
+* **Custom Classes (`63–77`) & Custom Tradeskills (`17–18`):** Dynamically allocates and patches client class tables (`PatchNewClasses.cpp`) for Gondwana's 15 custom classes and injects **Cooking (`17`)** and **Scholar (`18`)** 408-byte definitions directly into `game.dll`'s `CraftingInfo` table (`0xF7F910`).
 
-### In-Game Client Hook & Data Libraries (`Core`, `GameData`, `Logger`)
-* **Runtime Function Detours (`Core`):** Hooks internal `game.dll` routines (`GameCalls_1.127.h`, `Hooks.cpp`) and reads shared launcher state (`SharedMemoryMap.h`).
-* **Custom Game Data Synchronization (`GameData`):** Shares canonical Gondwana class tables (`63` *Reaper* through `77` *Psion*), realm constants, and custom crafting structures (`Crafting.cpp`, `GameConsts.cpp`).
-* **Structured Native Diagnostics (`Logger`):** Wide-string safe logging (`Log.cpp`, `WideStrHelpers.cpp`) across both `Loader.exe` and the injected `Core.dll`.
+### 🎨 DirectX 9 Engine & QoL Enhancements (`Core.dll` — `daochook` Style)
+* **Zero-Fragile-Offset D3D9 Hooking:** Hooks `Direct3DCreate9` via PE Import Address Table (`IatHook.cpp`) + `GetProcAddress` interception to capture `IDirect3DDevice9` creation and swap VTable entries for `Reset` (`#16`), `Present` (`#17`), `EndScene` (`#42`), and `SetRenderState` (`#57`).
+* **Water-Reflection Safe Rendering:** Verifies `RenderTarget == BackBuffer` inside `EndScene` so ImGui panels and combat text never render upside-down inside DAoC's offscreen water reflection passes.
+* **Unicode/ANSI-Safe `WndProc` Input Routing:** Subclasses the game window (`IsWindowUnicode`-aware) and consumes mouse clicks, scroll wheels, and keystrokes whenever `ImGui::GetIO().WantCaptureMouse` or `WantCaptureKeyboard` is active—preventing accidental camera spinning, ground clicking, or movement hotkeys while typing in search bars.
+* **Live Visibility, Lighting & Window Controls (`F11`):**
+  * **Global UI Scaling (`50%–150%`):** Crisp `Segoe UI` TrueType rendering styled with an Obsidian & Warm Gold theme.
+  * **Distance Fog Control:** Completely disable distance fog (`D3DRS_FOGENABLE`) or multiply fog start/end clip distances (`1.0x` to `5.0x` via `D3DRS_FOGSTART` / `D3DRS_FOGEND`).
+  * **Night & Dungeon Ambient Light Override:** Custom RGB ambient light override (`D3DRS_AMBIENT`) for crystal-clear visibility at night or inside dark dungeons.
+  * **Borderless Fullscreen Window:** Instant toggle between windowed mode and monitor-fitted borderless popup mode.
+
+### ⚔️ 3D Animated Floating Combat Text (`FloatingCombatText` — Eden Style)
+* **Self-Calibrating 3D World-to-Screen Projection:** Compares server player coordinates against the live Direct3D 9 camera eye extracted from `D3DTS_VIEW`, automatically locking onto DAoC's active zone coordinate convention (`Zone.Offset`, dynamic `Zone.Height` for cities/dungeons, and `+64` Z head-height) and projecting 3D world space through $\text{View} \times \text{Projection}$ to 2D screen pixels.
+* **1st-Person & Flurry Safe:** Includes 1st-person camera near-clip protection (`< 38` units) and 4-slot horizontal fan + vertical cascade staggering so dual-wield and Blademaster hits never overlap.
+* **Exact Server `AttackData` & Spell Telemetry:**
+  * **Melee, Ranged & Spell Damage:** Outgoing melee/ranged in Eden Orange, spells/DoTs in Amber, incoming hits in Crimson, and Critical Hits with $1.50\times$ pop-scale animation and `(+/-Modifier)` + `[X abs]` ablative tags.
+  * **Boss & GroupMob Mitigation:** Accurately reflects custom PvE `IsInvincible` (`IMMUNE!`), `BossAblativeShieldCurrent`, `BossSpellABS`, `BossMeleeABS`, `BossDotABS`, and `GroupMob*ABS` reductions.
+  * **Exact Roll Percentages:** Displays exact server roll chances for **Emerald `Evaded (XX%)`**, **Orchid `Parried (XX%)`**, **Sky Cyan `Blocked (XX%)`**, **Silver `Missed (XX%)` / `Fumbled (XX%)`**, and **Arcane Blue `Resisted! (XX%)`**.
+  * **Heals, Crowd-Control & Custom Callouts:** Radiant green `+Heal` numbers, AoE/single-target **`MEZZED!`**, **`STUNNED!`**, **`ROOTED!`**, **`SNARED (-XX%)`**, **`SILENCED!`**, **`DISARMED!`**, **`DISEASED!`**, **`-XX Stat`** debuffs, plus automatic **`+X Tension`** and **`+X Erudition`** popups.
+
+### 📜 Scalable Windows, Gondwana HUD & Rich Tooltips (`Core.dll` — Blackthorn Style)
+* **Top-Right Status & Quick-Toolbar Pill:** Displays live stream state (`LIVE` / `SYNC...`), framerate, and 1-click buttons for `Wiki [F6]`, `Craft [F7]`, `Quests [F8]`, `Bag [F9]`, and `Settings [F11]`.
+* **Gondwana Custom Status HUD & `250ms` CC Countdown Bars:**
+  * Draggable bottom-center HUD displaying **`Tension / MaxTension`** progress bar, **`Erudition Lv. & Points`**, and **`Reputation / WANTED`** outlaw status.
+  * Center-screen **`250ms` Active Effect & CC Countdown Bars** tracking remaining seconds on **Mez**, **Stun**, **Silence**, **Disarm**, **Root/Snare**, **Disease**, **DoTs**, **`DAMNED`**, and custom **Occultist Forms** (`Chtonic`, `Spirit`, `Decrepit`).
+* **Scalable Inventory, Equipped Gear & Stats (`F9`) + Hover Tooltips:**
+  * Tabs for **Backpack** (`R HAND`, `L HAND`, `2-HAND`, `RANGED` + 5 switchable 8-slot Bags + vector Mithril/Platinum/Gold/Silver/Copper coins + `Weight / MaxEncumbrance` + `Bounty Points`), **Equipped Armor** (15 gear slots), and **Character Stats** (`Level`, `Max HP`, `DisplayedWeaponSkill`, `EffectiveOverallAF`, and all 8 primary stats).
+  * **Instant Flush-Left Hover Tooltips:** Sliding the cursor over any weapon, armor piece, or bag slot renders a Blackthorn-style card showing Item Name (gold-highlighted at `100%` Masterpiece quality), `Level X Item`, `Magical`/`Common` tag, $2 \times 2$ `Con / Dur / Qua / Bon` grid, `[Req. Level X]` warnings, localized magical bonuses, **Weapon/Armor Procs**, **Charges (`X/Max`)**, **Active Poisons**, and exact **`NPCTradeFactor` Merchant Sell Value** coin icons.
+* **DataQuestJson Journal (`F8` / `/journal`) & Compact Tracker (`/qv [50-150]`):**
+  * Full 2-pane Quest Journal displaying active and completed `DataQuestJson` quests, **Quest Giver NPC**, **Story / Description**, step-by-step objectives with **`[Zone: X, Y]` coordinates**, Crimson **`[Warning]`** markers on `IsNegativeGoal` fail conditions (e.g., `GetHarmedGoal`, `KilledGoal`), full **XP / Coin / BP / RP / Erudition / Reputation / Basic & Optional Item Rewards**, and 2-step **Abandon Quest** confirmation.
+  * Independently scalable (`50%–150%` via `/qv 80`, `/qv 120`, or slider) click-through HUD **Quest Objectives Tracker**.
+* **Interactive `ITextNPC` RPG Dialogue Window:** Automatically intercepts right-click NPC interactions and keyword whispers, applies `AutoTranslateManager` localization, extracts `[bracketed]` dialogue keywords, and presents clickable golden RPG response buttons executed thread-safely on the DOL `ECSGameTimer` loop.
+* **Crafting & Backpack Ingredient Browser (`F7` / `/craft`):** Lists learned tradeskills—including **Cooking (`17`)** and **Scholar (`18`)**—with live backpack ingredient counts (`[OK]` green vs. `[X]` red), search filtering, and a 1-click **`CRAFT ITEM`** button wired directly to `player.CraftItem` via `ECSGameTimer`.
+* **In-Game Knowledge Wiki (`F6` / `/wiki [search]`):** Instant full-text and title search over Markdown (`.md`) guides served live from your server's `config/gondwana_wiki/` folder—edit or drop new `.md` files anytime without restarting the DOL server.
 
 ---
 
-## System Architecture
+## 🏗️ End-to-End System Architecture
 
 ```text
-+-------------------------------------------------------------------------+
-|                        DOL Server (Port 10301 / Game Port)              |
-|  - GondwanaLauncherApi.cs (HTTP JSON Status, Auth, Wiki/Item Lookups)   |
-|  - LoginRequestHandler.Token2Account (Session Token Handshake)          |
-+------------------------------------+------------------------------------+
-                                     | HTTP JSON (Port 10301)
-                                     v
-+-------------------------------------------------------------------------+
-|                    GondwanaUI.exe (C# .NET WPF Launcher)                |
-|  - DolApiService.cs       (REST Client: Status, Login, Register)        |
-|  - MainViewModel.cs       (Account State, Character Roster, Settings)   |
-|  - GameLaunchService.cs   (Invokes Loader.exe with Session Credentials) |
-+------------------------------------+------------------------------------+
-                                     | Process Spawn + CLI / Config
-                                     v
-+-------------------------------------------------------------------------+
-|                      Loader.exe (C++ Win32 x86 Injector)                |
-|  1. Spawns DAoC 1.127 `game.dll` with CREATE_SUSPENDED                  |
-|  2. Writes Session & Config to Win32 Shared Memory                      |
-|  3. Applies 1.127 Memory Patches & Custom Class Unlocks (IDs 63-77)     |
-|  4. Injects `Core.dll` into `game.dll` & Resumes Main Thread            |
-+------------------------------------+------------------------------------+
-                                     | DLL Injection + SharedMemoryMap
-                                     v
-+-------------------------------------------------------------------------+
-|                   DAoC Client `game.dll` (1.127 Win32 x86)              |
-|  +-------------------------------------------------------------------+  |
-|  | Injected `Core.dll` + `GameData.lib` + `Logger.lib`               |  |
-|  | - Engine Detours (`Hooks.cpp`, `GameCalls_1.127.h`)               |  |
-|  | - Planned DX9 `EndScene` & `WndProc` Overlay (SCT, Tooltips, UI)  |  |
-|  +-------------------------------------------------------------------+  |
-+-------------------------------------------------------------------------+
++-----------------------------------------------------------------------------------+
+|                     DAWN OF LIGHT SERVER (DOL GameServer)                         |
+|  - Game Port (:10300 TCP/UDP) : Standard DAoC 1.127 Gameplay & PacketLib1127      |
+|  - GondwanaLauncherApi (:10301): DualMode HTTP REST + Persistent TCP_NODELAY Push |
+|  - GondwanaCombatHook.cs       : AttackData, Resists, Boss ABS & CC -> FCT|...    |
+|  - GondwanaPlayerSync.cs       : 250ms CC Bars, Tension/Wanted & Procs -> HUD/ITEM|
+|  - GondwanaGameSystems.cs      : DataQuestJson, TextNPC, Craft & config/wiki/*.md |
++-------------------+-------------------------------------------+-------------------+
+                    | HTTP JSON (:10301)                        | TCP_NODELAY Stream
+                    | Status / Login / Register                 | + HTTP Actions (:10301)
+                    v                                           v
++---------------------------------------+   +---------------------------------------+
+|     GondwanaUI.exe (.NET 8 WPF)       |   |   DAoC 1.127 Process (game.dll x86)   |
+|  - Live Alb/Mid/Hib Population        |   |  +---------------------------------+  |
+|  - Account Login & Registration       |   |  | Injected Core.dll (C++20 x86)   |  |
+|  - Realm Character Cards (IDs 1-77)   |   |  | - IatHook (D3D9 + Multi-Client) |  |
+|  - Writes Local\GondwanaSharedMemory  |   |  | - D3D9Hook (EndScene + WndProc) |  |
++-------------------+-------------------+   |  | - RealtimeStreamClient (:10301) |  |
+                    | Spawns w/ CLI Args    |  | - Dear ImGui v1.91.8 UI Suite   |  |
+                    v                       |  +---------------------------------+  |
++---------------------------------------+   +---------------------------------------+
+|      Loader.exe (C++20 Win32 x86)     |                       ^
+|  1. CreateProcessW (CREATE_SUSPENDED) |                       |
+|  2. Patches 1.127 Crypt & Classes     |-----------------------+
+|  3. Injects Core.dll & Resumes Thread |   VirtualProtectEx + LoadLibrary + IPC
++---------------------------------------+
 ```
 
 ---
 
-## Full Repository Arborescence
+## 📂 Complete Repository & Server Arborescence
 
-This `README.md` resides at the root of the repository alongside `GondwanaUI.sln`:
+### 1. Client & Launcher Solution (`Gondwana_UI/`)
 
 ```text
 Gondwana_UI/
-├── GondwanaUI.sln                        # Master Visual Studio Solution (C# WPF + 4 C++ Projects)
-├── README.md                             # Project documentation & architecture guide
-├── .gitignore                            # Build artifacts, bin/obj, and Visual Studio ignore rules
+├── GondwanaUI.sln                                # Master Visual Studio Solution (1 C# + 4 C++ Projects)
+├── README.md                                     # Complete Architecture, Setup & Protocol Documentation
+├── .gitignore                                    # Visual Studio, bin/, build/, and user artifact ignores
 │
-├── GondwanaUI/                           # [C# WPF] Modern Desktop Launcher & Account Dashboard
-│   ├── GondwanaUI.csproj                 # .NET Windows Presentation Foundation project file
-│   ├── AssemblyInfo.cs                   # Assembly theme & metadata attributes
-│   ├── App.xaml                          # Application-level resources & visual styles
-│   ├── App.xaml.cs                       # WPF application entry point
-│   ├── MainWindow.xaml                   # Main launcher UI layout (Login, Roster, Realm Status)
-│   ├── MainWindow.xaml.cs                # Window code-behind & UI event wiring
+├── GondwanaUI/                                   # [C# .NET 8.0 WPF] Desktop Launcher (AnyCPU)
+│   ├── GondwanaUI.csproj                         # .NET 8.0-windows WPF project configuration
+│   ├── AssemblyInfo.cs                           # WPF theme & assembly metadata attributes
+│   ├── App.xaml                                  # Global application resources & dark-gold dictionaries
+│   ├── App.xaml.cs                               # WPF startup lifecycle
+│   ├── MainWindow.xaml                           # Launcher UI (Login, Register, Realm Cards, Settings)
+│   ├── MainWindow.xaml.cs                        # Window chrome & interaction handlers
 │   ├── Models/
-│   │   └── LauncherModels.cs             # DTOs for ServerStatus, AuthResponse, Character & Config
+│   │   └── LauncherModels.cs                     # DTOs for ServerStatus, Auth, CharacterCard & Settings
 │   ├── Services/
-│   │   ├── DolApiService.cs              # HTTP JSON client communicating with GondwanaLauncherApi
-│   │   └── GameLaunchService.cs          # Validates `game.dll` path & orchestrates `Loader.exe`
+│   │   ├── DolApiService.cs                      # Async HTTP JSON client (:10301 Status/Login/Register)
+│   │   └── GameLaunchService.cs                  # Populates Local\GondwanaSharedMemory & runs Loader.exe
 │   └── ViewModels/
-│       └── MainViewModel.cs              # MVVM state, commands, character filtering & launch logic
+│       └── MainViewModel.cs                      # MVVM state, realm filtering, settings & status log
 │
-├── Loader/                               # [C++ x86 EXE] Suspended Process Launcher & Patcher
-│   ├── Loader.vcxproj                    # MSBuild C++ executable project (MUST target Win32/x86)
-│   ├── Loader.vcxproj.filters            # Visual Studio solution explorer filters
-│   ├── SharedMemory.h                    # Host-side Win32 named shared memory interface
-│   ├── SharedMemory.cpp                  # Writes session/client parameters for `Core.dll`
+├── Loader/                                       # [C++20 Win32 x86] Suspended Spawner & Patcher (Loader.exe)
+│   ├── Loader.vcxproj                            # MSBuild C++20 Win32 executable project
+│   ├── Loader.vcxproj.filters
+│   ├── SharedMemory.h                            # Host-side RAII named shared memory declaration
+│   ├── SharedMemory.cpp                          # Creates & maps Local\GondwanaSharedMemory
 │   └── src/
-│       ├── main.cpp                      # Loader entry point: parses args, patches, injects, resumes
+│       ├── main.cpp                              # Entry point: suspended spawn, patch, inject, resume
 │       ├── Config/
-│       │   ├── ConfigurationManager.h    # Launcher/Loader runtime configuration definitions
-│       │   └── ConfigurationManager.cpp  # Parses client path, server IP/port, and user flags
+│       │   ├── ConfigurationManager.h            # CLI arguments & client path validation structures
+│       │   └── ConfigurationManager.cpp          # Parses IP, port, account, token & game.dll path
 │       ├── Cracking/
-│       │   ├── MemoryMap.h               # Version-agnostic memory map selector
-│       │   ├── MemoryMap_1.127.h         # Exact 1.127 `game.dll` virtual memory addresses
-│       │   ├── Opcodes.h                 # x86 assembly instruction helpers (NOP, JMP, CALL)
-│       │   ├── Opcodes.cpp               # Low-level memory write & protection helpers
-│       │   ├── PatchNewClasses.h         # Custom Gondwana class patcher declarations
-│       │   └── PatchNewClasses.cpp       # Patches client tables to allow Classes 63–77
+│       │   ├── MemoryMap.h                       # Client version memory map selector
+│       │   ├── MemoryMap_1.127.h                 # Exact 1.127 encryption & class table virtual addresses
+│       │   ├── Opcodes.h                         # x86 assembly patch primitives
+│       │   ├── Opcodes.cpp                       # Memory write helpers
+│       │   ├── PatchNewClasses.h                 # Custom Gondwana class table patcher interface
+│       │   └── PatchNewClasses.cpp               # Allocates & wires custom playable classes (IDs 1-77)
 │       └── System/
-│           ├── Process.h                 # Win32 process creation & remote thread injection API
-│           └── Process.cpp               # `CREATE_SUSPENDED`, `VirtualAllocEx`, `LoadLibrary` logic
+│           ├── Process.h                         # Win32 process & remote memory management API
+│           └── Process.cpp                       # CreateProcessW, VirtualProtectEx & Core.dll injection
 │
-├── Core/                                 # [C++ x86 DLL] Injected In-Game Runtime & Hook Engine
-│   ├── Core.vcxproj                      # MSBuild C++ Dynamic Library (MUST target Win32/x86)
-│   ├── Core.vcxproj.filters              # Visual Studio solution explorer filters
+├── Core/                                         # [C++20 Win32 x86] In-Game Hook & DX9 UI Engine (Core.dll)
+│   ├── Core.vcxproj                              # MSBuild C++20 Win32 DLL (links d3d9, ws2_32, dwmapi)
+│   ├── Core.vcxproj.filters
+│   ├── vendor/
+│   │   └── imgui/                                # Official Dear ImGui v1.91.8 (14 flat files)
+│   │       ├── imconfig.h
+│   │       ├── imgui.h
+│   │       ├── imgui_internal.h
+│   │       ├── imstb_rectpack.h
+│   │       ├── imstb_textedit.h
+│   │       ├── imstb_truetype.h
+│   │       ├── imgui.cpp
+│   │       ├── imgui_draw.cpp
+│   │       ├── imgui_tables.cpp
+│   │       ├── imgui_widgets.cpp
+│   │       ├── imgui_impl_dx9.h
+│   │       ├── imgui_impl_dx9.cpp
+│   │       ├── imgui_impl_win32.h
+│   │       └── imgui_impl_win32.cpp
 │   └── src/
 │       ├── include/
-│       │   ├── Core.h                    # Core lifecycle initialization & shutdown interface
-│       │   ├── GameCalls.h               # Version-switched client function pointer wrapper
-│       │   ├── GameCalls_1.127.h         # Typedefs & offsets for native 1.127 `game.dll` functions
-│       │   ├── Hooks.h                   # Function detour declarations
-│       │   ├── SharedMemoryMap.h         # Client-side reader for shared memory block from Loader
+│       │   ├── Core.h                            # Core singleton & game lifecycle callbacks
+│       │   ├── GameCalls.h                       # Version-routed game.dll function pointer definitions
+│       │   ├── GameCalls_1.127.h                 # GetGameTicks, LoadCrafting & CraftingInfo (0xF7F910)
+│       │   ├── Hooks.h                           # x86 relative CALL displacement detour declarations
+│       │   ├── SharedMemoryMap.h                 # 24-byte C#/C++ aligned shared configuration struct
+│       │   ├── Network/
+│       │   │   └── RealtimeStreamClient.h        # Persistent TCP_NODELAY stream & async HTTP POSTs
+│       │   ├── Render/
+│       │   │   └── D3D9Hook.h                    # IDirect3DDevice9 hooks, Fog/Light & WorldToScreen
+│       │   ├── UI/
+│       │   │   ├── FloatingCombatText.h          # 3D combat, resist, heal & CC particle system
+│       │   │   ├── GondwanaInteractiveWindows.h  # Wiki, Crafting, Quest Journal, /qv & TextNPC UI
+│       │   │   ├── GondwanaOverlay.h             # Obsidian-Gold theme, UI scaling, Top Pill & F11
+│       │   │   └── GondwanaPlayerHud.h           # Tension/Erudition/CC HUD, F9 Bag & Hover Tooltips
 │       │   └── Util/
-│       │       └── Process.h             # In-process memory protection & module helpers
+│       │       ├── IatHook.h                     # PE IAT patcher (Direct3DCreate9 & Multi-Client)
+│       │       └── Process.h                     # In-process memory protection & cache flush helpers
 │       └── source/
-│           ├── dllmain.cpp               # `DLL_PROCESS_ATTACH` entry point inside `game.dll`
-│           ├── Core.cpp                  # Bootstraps shared memory, logging, and active hooks
-│           ├── Hooks.cpp                 # Installs and manages runtime detours inside DAoC
+│           ├── Core.cpp                          # Injects Cooking/Scholar tables & starts stream client
+│           ├── dllmain.cpp                       # DLL_PROCESS_ATTACH bootstrap & clean D3D9 shutdown
+│           ├── Hooks.cpp                         # Installs & removes native game.dll function detours
+│           ├── Network/
+│           │   └── RealtimeStreamClient.cpp      # Auto-reconnecting :10301 stream & form actions
+│           ├── Render/
+│           │   └── D3D9Hook.cpp                  # VTable hooks, WndProc capture & 3D matrix math
+│           ├── UI/
+│           │   ├── FloatingCombatText.cpp        # 6-mode 3D coord solver & outlined text animator
+│           │   ├── GondwanaInteractiveWindows.cpp# Renders F6 Wiki, F7 Craft, F8 Quests, /qv & Dialogues
+│           │   ├── GondwanaOverlay.cpp           # Master ImGui render loop, Top Pill & F11 Settings
+│           │   └── GondwanaPlayerHud.cpp         # Renders CC bars, Tension HUD, F9 Gear & Sell Tooltips
 │           └── Util/
-│               └── Process.cpp           # Safe memory patching & address resolution utilities
+│               ├── IatHook.cpp                   # Hooks CreateMutexA/W, OpenMutexA & Direct3DCreate9
+│               └── Process.cpp                   # VirtualProtect & FlushInstructionCache wrappers
 │
-├── GameData/                             # [C++ x86 Static Lib] Shared Gondwana Constants & Tables
-│   ├── GameData.vcxproj                  # MSBuild C++ Static Library (Win32/x86)
-│   ├── GameData.vcxproj.filters          # Visual Studio solution explorer filters
+├── GameData/                                     # [C++20 Win32 x86] Shared Static Library (GameData.lib)
+│   ├── GameData.vcxproj
+│   ├── GameData.vcxproj.filters
 │   └── src/
 │       ├── include/
-│       │   ├── Crafting.h                # Custom crafting system data structures
-│       │   └── GameConsts.h              # Realms, Races, and Custom Class IDs (1–77)
+│       │   ├── Crafting.h                        # 408-byte DAoC 1.127 native Crafting table struct
+│       │   └── GameConsts.h                      # Playable Class IDs (1-77) & CraftingSkill (1-18)
 │       └── source/
-│           ├── Crafting.cpp              # Crafting tier, recipe, and ingredient helpers
-│           └── GameConsts.cpp            # String lookups & metadata for standard + Gondwana classes
+│           ├── Crafting.cpp                      # Cooking (17) & Scholar (18) client definitions
+│           └── GameConsts.cpp                    # Canonical class & tradeskill name tables
 │
-└── Logger/                               # [C++ x86 Static Lib] Cross-Module Diagnostic Logger
-    ├── Logger.vcxproj                    # MSBuild C++ Static Library (Win32/x86)
-    ├── Logger.vcxproj.filters            # Visual Studio solution explorer filters
-    └── src/
-        ├── include/
-        │   ├── Log.h                     # Thread-safe file/debug output logging macros & API
-        │   └── WideStrHelpers.h          # UTF-8 <-> UTF-16 (`std::wstring`) conversion helpers
-        └── source/
-            ├── Log.cpp                   # Timestamped log writer implementation
-            └── WideStrHelpers.cpp        # Win32 wide-string formatting implementation
+├── Logger/                                       # [C++20 Win32 x86] Diagnostic Static Library (Logger.lib)
+│   ├── Logger.vcxproj
+│   ├── Logger.vcxproj.filters
+│   └── src/
+│       ├── include/
+│       │   ├── Log.h                             # Thread-safe C++20 std::vformat file/debug logger
+│       │   └── WideStrHelpers.h                  # UTF-8 <-> UTF-16 Win32 string conversion
+│       └── source/
+│           ├── Log.cpp                           # Timestamped log output writer
+│           └── WideStrHelpers.cpp                # MultiByteToWideChar / WideCharToMultiByte helpers
+│
+└── bin/                                          # Unified Solution Output Directory
+    └── Release/                                  # (or Debug/)
+        ├── GondwanaUI.exe                        # Player Desktop Launcher
+        ├── Loader.exe                            # 32-bit Suspended Client Spawner & Patcher
+        └── Core.dll                              # 32-bit Injected DirectX 9 & UI Overlay Module
+```
+
+### 2. Companion DOL Server Scripts (`GameServer/`)
+
+Zero modifications to core `GamePlayer.cs` or `SpellHandler.cs` are required—all server logic lives cleanly inside modular scripts:
+
+```text
+GameServer/
+├── _scripts/
+│   └── Gondwana/
+│       ├── GondwanaLauncherApi.cs                # Port 10301 DualMode HTTP REST + Realtime TCP_NODELAY Hub
+│       ├── GondwanaCombatHook.cs                 # Exact AttackData, Spell Resists, Boss ABS & CC 3D Hooks
+│       ├── GondwanaPlayerSync.cs                 # 250ms CC/Form Timers, Tension/Wanted HUD & Item Procs Sync
+│       └── GondwanaGameSystems.cs                # /wiki, /craft, /qv, /journal, DataQuestJson & TextNPC
+└── config/
+    └── gondwana_wiki/                            # Auto-seeded, hot-editable Markdown (.md) Wiki articles
+        ├── 01_Welcome.md
+        ├── 02_Custom_Mechanics.md
+        └── 03_Cooking_and_Scholar.md
 ```
 
 ---
 
-## Custom Gondwana Classes (`GameConsts.h` & `GondwanaLauncherApi`)
+## ⚔️ Custom Gondwana Classes & Tradeskills
 
-Both the server API (`GondwanaLauncherApi.cs`) and the client patcher (`GameData` / `PatchNewClasses.cpp`) synchronize **15 custom playable classes** alongside standard DAoC classes `1–62`:
+Synchronized across `GameData/src/include/GameConsts.h`, `Loader/src/Cracking/PatchNewClasses.cpp`, and `GondwanaLauncherApi.cs`:
+
+### Custom Playable Classes (`IDs 63–77`)
 
 | Class ID | Class Name | Class ID | Class Name | Class ID | Class Name |
 | :---: | :--- | :---: | :--- | :---: | :--- |
@@ -173,75 +254,112 @@ Both the server API (`GondwanaLauncherApi.cs`) and the client patcher (`GameData
 | **66** | Elemental Knight | **71** | Corsair | **76** | Chaos Mage |
 | **67** | Puppet Master | **72** | Alchemist | **77** | Psion |
 
----
+### Custom Client Tradeskills (`CraftingInfo` @ `0xF7F910`)
 
-## Prerequisites & Build Instructions
-
-### 1. Development Requirements
-* **OS:** Windows 10 or Windows 11
-* **IDE:** Visual Studio 2022 (`v143`) or Visual Studio 2026 (`v145`) with:
-  * **.NET Desktop Development** workload (for `GondwanaUI` WPF)
-  * **Desktop Development with C++** workload (MSVC x86/x64 build tools + Windows 10/11 SDK)
-* **Target DAoC Client:** Clean Dark Age of Camelot **1.127** client folder containing `game.dll`.
-
-### 2. Critical Architecture Rule (`Win32` / `x86`)
-Because Dark Age of Camelot's `game.dll` is a **32-bit (`x86`) PE executable**, all native C++ projects injected into or patching it **must** be compiled as **32-bit (`Win32` / `x86`)**:
-
-| Project | Language | Output Type | Required Platform |
-| :--- | :--- | :--- | :---: |
-| `Logger` | C++ | Static Library (`.lib`) | **`Win32` (`x86`)** |
-| `GameData` | C++ | Static Library (`.lib`) | **`Win32` (`x86`)** |
-| `Core` | C++ | Dynamic Library (`.dll`) | **`Win32` (`x86`)** |
-| `Loader` | C++ | Executable (`.exe`) | **`Win32` (`x86`)** |
-| `GondwanaUI` | C# (.NET WPF) | Windows App (`.exe`) | `x86` or `AnyCPU` |
-
-### 3. Building the Solution
-1. Open `GondwanaUI.sln` in Visual Studio.
-2. If prompted (or if migrating between Visual Studio versions), right-click the solution in Solution Explorer and select **Retarget Solution** to match your installed Windows SDK and Platform Toolset.
-3. Open **Build -> Configuration Manager**:
-   * Set **Active solution configuration** to `Release` (or `Debug`).
-   * Verify `Logger`, `GameData`, `Core`, and `Loader` are set to **`Win32`**.
-4. Build the solution (`Ctrl+Shift+B`) in dependency order:
-   1. `Logger` & `GameData`
-   2. `Core` (`Core.dll`)
-   3. `Loader` (`Loader.exe`)
-   4. `GondwanaUI` (`GondwanaUI.exe`)
-5. Verify that `GondwanaUI.exe`, `Loader.exe`, and `Core.dll` are placed together in the final output directory so `GondwanaUI` can invoke `Loader.exe` and `Loader.exe` can inject `Core.dll`.
+| Skill ID | Tradeskill Name | Client Memory Injection | In-Game UI Integration |
+| :---: | :--- | :--- | :--- |
+| **17** | **Cooking** | `Core::OnCraftingLoaded()` (`408 bytes`) | Full recipe & backpack check in `F7` / `/craft` |
+| **18** | **Scholar** | `Core::OnCraftingLoaded()` (`408 bytes`) | Full recipe & backpack check in `F7` / `/craft` |
 
 ---
 
-## Server-Side Integration (Dawn of Light)
+## 🛠️ Prerequisites, Build & Server Setup
 
-`GondwanaUI` communicates with `GondwanaLauncherApi.cs` inside your DOL server scripts (`GameServer/scripts/`):
+### 1. Client Build Prerequisites
+* **OS:** Windows 10 or Windows 11.
+* **IDE:** **Visual Studio 2022** (`v17.10+`, toolset `v143`) or **Visual Studio 2026** (retargeted or `v143` side-by-side) with:
+  * **Desktop development with C++** (MSVC `x86/x64` build tools + Windows 10/11 SDK, which ships `<d3d9.h>` and `d3d9.lib` natively—no legacy 2010 DirectX SDK required).
+  * **.NET desktop development** (`.NET 8.0 SDK` for `GondwanaUI` WPF).
+* **DAoC Client:** Clean **Dark Age of Camelot `1.127`** client directory containing `game.dll`.
 
-1. **Port Configuration:** Ensure TCP port **`10301`** (Launcher HTTP JSON API) and your DOL Game Port (default **`10300`**) are open in your firewall.
-2. **Remove Legacy Conflict:** Delete or disable `GameServer/_scripts/AmteScripts/Management/AmtenaelLauncher.cs` so it does not bind port `10301` ahead of `GondwanaLauncherApi.cs`.
-3. **API Endpoints Exposed by `GondwanaLauncherApi`:**
-   * `GET /api/status` — Returns online state, server name, registration toggle, and Albion/Midgard/Hibernia player counts.
-   * `POST /api/auth/login` — Validates credentials, checks `DBBannedAccount`, registers a one-time token in `LoginRequestHandler.Token2Account`, and returns the full character list.
-   * `POST /api/auth/register` — Creates a new player `Account` with MD5 password hashing matching DOL 1.127 standards.
-   * `GET /api/wiki/item?id=<Id_nb>` — Returns structured `ItemTemplate` metadata (stats, level, quality, merchant sell value) for in-game overlays.
+### 2. Step 1 — Fetch Official Dear ImGui (`v1.91.8`)
+Open **PowerShell** in the solution root folder (alongside `GondwanaUI.sln`) and run this snippet to download all **14** official Dear ImGui `v1.91.8` core and Win32/DX9 backend files flat into `Core\vendor\imgui\`:
+
+```powershell
+$dest = "Core\vendor\imgui"; New-Item -ItemType Directory -Force -Path $dest | Out-Null
+$base = "https://raw.githubusercontent.com/ocornut/imgui/v1.91.8"
+$files = @("imconfig.h","imgui.h","imgui_internal.h","imstb_rectpack.h","imstb_textedit.h","imstb_truetype.h","imgui.cpp","imgui_draw.cpp","imgui_tables.cpp","imgui_widgets.cpp","backends/imgui_impl_dx9.h","backends/imgui_impl_dx9.cpp","backends/imgui_impl_win32.h","backends/imgui_impl_win32.cpp")
+foreach ($f in $files) { Invoke-WebRequest -Uri "$base/$f" -OutFile (Join-Path $dest (Split-Path $f -Leaf)) }
+```
+
+> **Note:** Keep `v1.91.8` pinned and keep all 14 files in the flat `Core\vendor\imgui\` directory so `Core.vcxproj` compiles out of the box without path changes.
+
+### 3. Step 2 — Compile `GondwanaUI.sln`
+1. Open **`GondwanaUI.sln`** in Visual Studio.
+2. Select **`Release`** (or **`Debug`**) in the configuration dropdown.
+   * **Architecture Rule:** Because DAoC's `game.dll` is a 32-bit executable, `Logger`, `GameData`, `Core`, and `Loader` **must** remain set to **`Win32` (`x86`)** in Configuration Manager, while `GondwanaUI` builds as `.NET 8` (`AnyCPU`).
+3. Press **`Ctrl + Shift + B`** (**Build Solution**).
+4. Verify that **`GondwanaUI.exe`**, **`Loader.exe`**, and **`Core.dll`** are emitted side-by-side inside `bin\Release\` (or `bin\Debug\`).
+
+### 4. Step 3 — Dawn of Light Server Installation & Migration Checklist
+1. **Remove Legacy Port Conflict:** Delete (or move outside your server tree) `GameServer/_scripts/AmteScripts/Management/AmtenaelLauncher.cs`. Both `AmtenaelLauncher` and `GondwanaLauncherApi` bind TCP port **`10301`**; `GondwanaLauncherApi.cs` completely replaces `AmtenaelLauncher` while preserving `LoginRequestHandler.Token2Account` and `AuditMgr` compatibility.
+2. **Install Gondwana Scripts:** Place `GondwanaLauncherApi.cs`, `GondwanaCombatHook.cs`, `GondwanaPlayerSync.cs`, and `GondwanaGameSystems.cs` into `GameServer/_scripts/Gondwana/`.
+3. **Recommended Server Hardening & `1.127` Zoning Check:**
+   * In `AmteCreator.cs` (port `42421`), bind `IPAddress.Loopback` instead of `IPAddress.Any` (or block TCP `42421` in your firewall) so external clients cannot trigger unauthenticated item cache reloads.
+   * In `PacketLib1126.cs` (`SendRegions`), ensure your server configuration `RegionIP` is set to `127.0.0.1` locally or your public VPS IP in production (never `0.0.0.0`), or translate `"0.0.0.0"` via `m_gameClient.Socket.LocalEndPoint`.
+   * *(Optional)* If you want Heal-Over-Time ticks in `HoTSpellHandler.cs` to spawn floating green `+Heal` numbers, use `target.ChangeHealth(Caster, GameLiving.eHealthChangeType.Spell, (int)heal);` instead of `target.Health += (int)heal;`.
+4. **Firewall Ports:** Allow **TCP/UDP `10300`** (or your configured DOL game port) and **TCP `10301`** (Launcher REST API + In-Game `Core.dll` Realtime Stream).
 
 ---
 
-## Planned In-Game Enhancements Roadmap (`Core.dll` DX9 Overlay)
+## 🎮 In-Game Hotkeys & Slash Commands
 
-Building on the existing `Loader` + `Core.dll` injection pipeline, upcoming client enhancements follow the non-destructive **DirectX 9 `EndScene` + `WndProc` Dear ImGui** architecture:
-
-- [ ] **Scrolling Combat Text (Eden-Style):** Server-driven combat telemetry rendered in 3D world-to-screen space showing damage, absorbed mitigation `(-X)`, heals, buffs, and evade/block/parry percentages.
-- [ ] **Instant Hover Item Tooltips (Blackthorn-Style):** Mouse-over inventory & equipment tooltips displaying item stats, condition/durability/quality, and exact merchant sell prices without opening a `Shift+I` delve popup.
-- [ ] **Custom Crafting & Quest Journal Windows:** Scalable, theme-matched ImGui panels for custom Gondwana recipes, ingredients, and active quest tracking.
-- [ ] **Integrated `/wiki` Browser:** In-game searchable database overlay powered directly by `GondwanaLauncherApi` HTTP endpoints.
-- [ ] **Engine QoL Tweaks (`daochook`-inspired):** Camera zoom distance extension, FPS uncap, and lighting/visibility enhancements for 1.127.
+| Hotkey | Chat Command | Feature / Window Description |
+| :---: | :--- | :--- |
+| **`F6`** | `/wiki [search]` | Opens the **Gondwana Knowledge Wiki** (optionally pre-filtered by `[search]`). |
+| **`F7`** | `/craft` | Opens the **Crafting & Backpack Ingredient Browser** (incl. *Cooking* & *Scholar*). |
+| **`F8`** | `/journal` | Opens the **DataQuestJson Journal** (Story, NPC Giver, `[Zone: X, Y]`, Rewards, Abandon). |
+| — | `/qv [50-150]` | Toggles the **Compact HUD Quest Tracker**, or sets its independent scale (`50%`–`150%`). |
+| **`F9`** | — | Toggles the **Scalable Inventory, Equipped Gear & Stats** window + **Hover Sell Tooltips**. |
+| **`F11`** | — | Toggles **Gondwana In-Game Settings** (UI Scale, Fog, Night-Light, Borderless, FCT Preview). |
+| *Right-Click NPC* | — | Opens the **Interactive `ITextNPC` RPG Dialogue Window** with clickable `[response]` buttons. |
 
 ---
 
-## Troubleshooting
+## 📡 Network Protocol Reference (TCP Port `10301`)
 
-* **Launcher displays *"Offline"* when the DOL server is running:**
-  * Confirm `AmtenaelLauncher.cs` has been removed from the server scripts folder so `[GondwanaLauncherApi] Listening on HTTP port 10301` appears in the server console log.
-  * Test `http://127.0.0.1:10301/api/status` directly in a web browser; you should receive a JSON response with `"online": true`.
+`GondwanaLauncherApi.cs` hosts a lightweight, zero-URLACL DualMode HTTP & `TCP_NODELAY` server on port `10301` (all floating-point numbers use `CultureInfo.InvariantCulture` / `std::from_chars` so French `,` and English `.` Windows locales never clash):
+
+### HTTP Endpoints
+
+| Method | Path | Caller | Purpose |
+| :---: | :--- | :--- | :--- |
+| `GET` | `/api/status` | `GondwanaUI.exe` | Online state, server name, registration toggle, and Alb/Mid/Hib player counts. |
+| `POST` | `/api/auth/login` | `GondwanaUI.exe` | Authenticates account, registers `Token2Account` token, returns character roster. |
+| `POST` | `/api/auth/register` | `GondwanaUI.exe` | Creates a new player `Account` (when `AllowAccountRegistration = true`). |
+| `GET` | `/api/stream?account=<id>` | `Core.dll` | Persistent `keep-alive` (`TCP_NODELAY`) newline-delimited server-to-client push feed. |
+| `GET` | `/api/wiki` | `Core.dll` | Fetches all Markdown articles from `config/gondwana_wiki/*.md` (`WIKI\|Title\|Body`). |
+| `POST` | `/api/craft/execute` | `Core.dll` | Queues `player.CraftItem` on the main DOL `ECSGameTimer` loop. |
+| `POST` | `/api/quest/abandon` | `Core.dll` | Aborts the selected `PlayerQuest` on the main DOL `ECSGameTimer` loop. |
+| `POST` | `/api/npc/reply` | `Core.dll` | Executes `player.Whisper(targetNpc, choice)` on the main DOL `ECSGameTimer` loop. |
+
+### Realtime Stream Wire Messages (`/api/stream`)
+
+| Prefix | Wire Format Summary | Consumer Module |
+| :--- | :--- | :--- |
+| **`FCT\|`** | `FCT\|Cat\|IsSelf\|IsCrit\|Px\|Py\|Pz\|Zx\|Zy\|ZHeight\|Tx\|Ty\|Tz\|Text` *(14 fields)* | `FloatingCombatText` |
+| **`HUD\|`** | `HUD\|Lvl\|MaxHP\|Ten\|MaxTen\|EruLvl\|EruPts\|Rep\|Wanted\|Ren\|Copper\|BP\|Enc\|MaxEnc\|WS\|EAF\|Stats(8)` *(24 fields)* | `GondwanaPlayerHud` |
+| **`FX\|`** | `FX\|Label\|RemMs\|DurMs\|Kind~...` *(250ms active CC, DoT & Occultist Form pills)* | `GondwanaPlayerHud` |
+| **`ITEM\|`** | `INV_BEGIN` -> `ITEM\|Slot\|Lvl\|Con\|Dur\|Qua\|Bon\|Sell\|IsMag\|DpsAf\|SpdAbs\|Type\|Name\|Stats(;)` -> `INV_COMMIT` | `GondwanaPlayerHud` |
+| **`QST\|`** | `QST_BEGIN` -> `QST\|Id\|MinLvl\|Done\|Name\|Giver\|Story\|Rewards(;)\|Goals(~)` -> `QST_COMMIT` | `GondwanaInteractiveWindows` |
+| **`CRF_*`** | `CRF_BEGIN` -> `CSKILL\|Id\|Pts\|Name` + `CRECIPE\|Id\|Skill\|Lvl\|Name\|Ings(;)` -> `CRF_COMMIT` | `GondwanaInteractiveWindows` |
+| **`DLG\|`** | `DLG\|NpcOID\|NpcName\|NpcGuild\|EscapedBody\|Choice1~Choice2` | `GondwanaInteractiveWindows` |
+| **`CMD\|`** | `CMD\|WIKI\|[query]`, `CMD\|CRAFT`, `CMD\|JOURNAL`, `CMD\|QV\|[50-150]` | `GondwanaInteractiveWindows` |
+
+---
+
+## 🔍 Diagnostics, Logs & Troubleshooting
+
+* **`gondwana_loader.log`** *(in Launcher folder)*: Records `game.dll` suspended creation, `1.127` memory patching, custom class table allocation (`1–77`), Shared Memory creation, and `Core.dll` injection.
+* **`gondwana_core.log`** *(in DAoC `1.127` client folder)*: Records `Core.dll` attach PID, IAT hook status (`Direct3DCreate9` + Multi-Client mutexes), `Cooking`/`Scholar` table writes, D3D9 `HWND` & VTable initialization, and `:10301` stream connection events.
+* **`gondwana_ui_layout.ini`** *(in DAoC `1.127` client folder)*: Automatically persists custom ImGui window positions across sessions.
+
+### Common Troubleshooting Checks
+* **Launcher shows *"Offline"* while DOL server is running:**
+  * Verify `AmtenaelLauncher.cs` was removed so `[GondwanaLauncherApi] Listening on port 10301` prints in your DOL console on startup.
+  * Open `http://127.0.0.1:10301/api/status` in a browser—you should see `{"online":true,...}`.
+* **Top-Right In-Game Pill stays orange (`SYNC...`) instead of green (`LIVE`):**
+  * Ensure TCP port `10301` is open in your server firewall (for remote VPS connections) and that you logged in using the same IP address for both the game server and API stream.
 * **`Loader.exe` fails to inject `Core.dll`:**
-  * Verify both `Loader.exe` and `Core.dll` were compiled as **32-bit (`Win32`)** and sit in the same folder, and check that Windows Defender / Antivirus has not quarantined the newly compiled `Core.dll`.
-* **Client closes or hangs at login handshake:**
-  * Verify `GondwanaLauncherApi.cs` writes the generated session token into `LoginRequestHandler.Token2Account` and that the client folder contains a clean `1.127` `game.dll`.
+  * Confirm `Loader.exe` and `Core.dll` are both compiled as **`Win32` (`x86`)** and sit in the same `bin\Release\` directory, and add an exclusion in Windows Defender if local unsigned DLL injection is flagged during development.
+  

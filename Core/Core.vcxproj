@@ -42,7 +42,7 @@
     <TargetName>Core</TargetName>
     <OutDir>$(SolutionDir)bin\$(Configuration)\</OutDir>
     <IntDir>$(SolutionDir)build\obj\$(ProjectName)\$(Configuration)\</IntDir>
-    <IncludePath>$(VC_IncludePath);$(WindowsSDK_IncludePath);$(ProjectDir)src\include;</IncludePath>
+    <IncludePath>$(VC_IncludePath);$(WindowsSDK_IncludePath);$(ProjectDir)src\include;$(ProjectDir)vendor\imgui;</IncludePath>
     <ExternalIncludePath>$(VC_IncludePath);$(WindowsSDK_IncludePath);$(SolutionDir)Logger\src\include;$(SolutionDir)GameData\src\include;</ExternalIncludePath>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
@@ -58,7 +58,7 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EnableUAC>false</EnableUAC>
-      <AdditionalDependencies>ws2_32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>ws2_32.lib;d3d9.lib;dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
@@ -78,7 +78,7 @@
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EnableUAC>false</EnableUAC>
-      <AdditionalDependencies>ws2_32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>ws2_32.lib;d3d9.lib;dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -86,14 +86,37 @@
     <ClInclude Include="src\include\GameCalls.h" />
     <ClInclude Include="src\include\GameCalls_1.127.h" />
     <ClInclude Include="src\include\Hooks.h" />
+    <ClInclude Include="src\include\Network\RealtimeStreamClient.h" />
+    <ClInclude Include="src\include\Render\D3D9Hook.h" />
     <ClInclude Include="src\include\SharedMemoryMap.h" />
+    <ClInclude Include="src\include\UI\FloatingCombatText.h" />
+    <ClInclude Include="src\include\UI\GondwanaInteractiveWindows.h" />
+    <ClInclude Include="src\include\UI\GondwanaOverlay.h" />
+    <ClInclude Include="src\include\UI\GondwanaPlayerHud.h" />
+    <ClInclude Include="src\include\Util\IatHook.h" />
     <ClInclude Include="src\include\Util\Process.h" />
+    <ClInclude Include="vendor\imgui\imgui.h" />
+    <ClInclude Include="vendor\imgui\imgui_impl_dx9.h" />
+    <ClInclude Include="vendor\imgui\imgui_impl_win32.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\source\Core.cpp" />
     <ClCompile Include="src\source\dllmain.cpp" />
     <ClCompile Include="src\source\Hooks.cpp" />
+    <ClCompile Include="src\source\Network\RealtimeStreamClient.cpp" />
+    <ClCompile Include="src\source\Render\D3D9Hook.cpp" />
+    <ClCompile Include="src\source\UI\FloatingCombatText.cpp" />
+    <ClCompile Include="src\source\UI\GondwanaInteractiveWindows.cpp" />
+    <ClCompile Include="src\source\UI\GondwanaOverlay.cpp" />
+    <ClCompile Include="src\source\UI\GondwanaPlayerHud.cpp" />
+    <ClCompile Include="src\source\Util\IatHook.cpp" />
     <ClCompile Include="src\source\Util\Process.cpp" />
+    <ClCompile Include="vendor\imgui\imgui.cpp" />
+    <ClCompile Include="vendor\imgui\imgui_draw.cpp" />
+    <ClCompile Include="vendor\imgui\imgui_impl_dx9.cpp" />
+    <ClCompile Include="vendor\imgui\imgui_impl_win32.cpp" />
+    <ClCompile Include="vendor\imgui\imgui_tables.cpp" />
+    <ClCompile Include="vendor\imgui\imgui_widgets.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\GameData\GameData.vcxproj">
